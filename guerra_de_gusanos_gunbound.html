@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Guerra de Gusanos - Estilo Gunbound</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    .game-container {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: #0f172a;
+    }
+
+    /* Botones con estilo arcade/burbuja */
+    .btn-arcade {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 2px solid #93c5fd;
+      box-shadow: 0 4px 0 #1e3a8a, 0 6px 12px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-arcade:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+    .btn-arcade:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #1e3a8a, 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .btn-arcade:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .btn-fire {
+      background: linear-gradient(180deg, #f97316 0%, #dc2626 100%);
+      border: 2px solid #fdba74;
+      box-shadow: 0 4px 0 #7f1d1d, 0 6px 16px rgba(220, 38, 38, 0.45);
+    }
+    .btn-fire:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7f1d1d;
+    }
+
+    .btn-shot {
+      transition: all 0.12s ease;
+    }
+    .btn-shot.active {
+      transform: scale(1.06);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.7);
+      border-color: #fde047 !important;
+    }
+
+    .btn-weapon.active {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      border-color: #7dd3fc !important;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      transform: translateY(-2px);
+    }
+
+    /* Slider personalizado para ángulo y fuerza */
+    input[type="range"].game-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      outline: none;
+    }
+    input[type="range"].game-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+    input[type="range"].game-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fef08a 0%, #eab308 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+    }
+
+    .power-slider::-webkit-slider-thumb {
+      background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%) !important;
+    }
+    .power-slider::-moz-range-thumb {
+      background: linear-gradient(180deg, #fca5a5 0%, #ef4444 100%) !important;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    @keyframes pulse-urgent {
+      0%, 100% { transform: scale(1); color: #ef4444; }
+      50% { transform: scale(1.18); color: #fef08a; }
+    }
+    .timer-urgent {
+      animation: pulse-urgent 0.6s infinite;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+
+    /* Scrollbar sutil en selector de mapas */
+    .map-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+    .map-grid::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <!-- BARRA SUPERIOR (HUD) -->
+    <header class="w-full px-2 py-1.5 sm:px-4 sm:py-2 glass-panel z-20 flex items-center justify-between gap-2 shrink-0">
+      <!-- Jugador -->
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-emerald-500 border-2 border-emerald-200 flex items-center justify-center text-lg shrink-0 shadow">
+          🐛
+        </div>
+        <div class="flex-1 min-w-0 max-w-[160px]">
+          <div class="flex justify-between items-center text-[11px] sm:text-xs font-bold leading-none mb-1">
+            <span class="text-emerald-300 truncate">TÚ</span>
+            <span id="playerHpText" class="text-white">100/100</span>
+          </div>
+          <div class="w-full h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+            <div id="playerHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Centro: Temporizador, Viento y Turno -->
+      <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+        <div class="flex flex-col items-center">
+          <span class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-300 leading-none">Viento</span>
+          <div id="windHudBadge" class="flex items-center gap-1 text-xs sm:text-sm font-bold text-sky-300 mt-0.5">
+            <span id="windArrow">→</span>
+            <span id="windValue">0</span>
+          </div>
+        </div>
+
+        <div class="px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-xl bg-slate-900/90 border border-slate-600 flex flex-col items-center min-w-[54px]">
+          <span id="turnLabel" class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wide text-amber-300 leading-none">TURNO</span>
+          <span id="timerText" class="text-lg sm:text-xl font-bold leading-tight text-white">20</span>
+        </div>
+
+        <button id="btnOpenMaps" title="Cambiar Mapa" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold flex items-center gap-1 transition">
+          <span>🗺️</span>
+          <span class="hidden md:inline" id="currentMapNameHud">Mapa</span>
+        </button>
+
+        <button id="btnMute" title="Sonido" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm transition">
+          🔊
+        </button>
+      </div>
+
+      <!-- Bot -->
+      <div class="flex items-center gap-2 flex-1 min-w-0 justify-end">
+        <div class="flex-1 min-w-0 max-w-[160px]">
+          <div class="flex justify-between items-center text-[11px] sm:text-xs font-bold leading-none mb-1">
+            <span id="botHpText" class="text-white">100/100</span>
+            <span class="text-rose-300 truncate">BOT</span>
+          </div>
+          <div class="w-full h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+            <div id="botHpBar" class="h-full bg-gradient-to-l from-rose-500 to-orange-400 transition-all duration-300 ml-auto" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-rose-500 border-2 border-rose-200 flex items-center justify-center text-lg shrink-0 shadow">
+          🤖
+        </div>
+      </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DEL CANVAS -->
+    <main id="canvasContainer" class="relative flex-1 w-full overflow-hidden">
+      <canvas id="gameCanvas"></canvas>
+
+      <!-- Banner temporal de eventos -->
+      <div id="eventBanner" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full glass-panel border border-amber-400/60 text-xs sm:text-sm font-bold text-amber-200 shadow-lg z-20 whitespace-nowrap">
+      </div>
+
+      <!-- MODAL: Selección de Mapa y Arma (Inicio) -->
+      <div id="mapModal" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-30 flex items-center justify-center p-3 sm:p-6">
+        <div class="w-full max-w-3xl bg-slate-900 border-2 border-slate-700 rounded-2xl shadow-2xl p-4 sm:p-6 flex flex-col max-h-[92%]">
+          <div class="text-center mb-2 sm:mb-3">
+            <h1 class="text-2xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-amber-300 to-rose-400">
+              🐛 Guerra de Gusanos
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+              Elige un mapa y <strong>un arma fija</strong> para toda la batalla (solo podrás cambiar el tipo de tiro)
+            </p>
+          </div>
+
+          <div class="overflow-y-auto pr-1 space-y-3 flex-1">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">1. Elige el mapa (7 disponibles)</h3>
+              <div id="mapGrid" class="map-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-2.5">
+                <!-- Generado dinámicamente -->
+              </div>
+            </div>
+
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-1.5">2. Elige tu arma (fija durante toda la partida)</h3>
+              <div id="weaponStartGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <!-- Generado dinámicamente -->
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2 border-t border-slate-800 flex flex-wrap items-center justify-center gap-3">
+            <div class="flex items-center gap-2 text-xs sm:text-sm bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
+              <span class="text-slate-300">Dificultad Bot:</span>
+              <select id="difficultySelect" class="bg-slate-900 text-amber-300 font-bold rounded px-2 py-0.5 border border-slate-600 focus:outline-none">
+                <option value="easy">Fácil</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Difícil</option>
+              </select>
+            </div>
+            <button id="btnStartGame" class="btn-arcade btn-fire px-6 py-2.5 rounded-xl font-bold text-sm sm:text-base text-white">
+              🚀 ¡INICIAR BATALLA!
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: Fin de Partida -->
+      <div id="gameOverModal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border-2 border-amber-400/70 rounded-2xl shadow-2xl p-6 text-center">
+          <div id="gameOverEmoji" class="text-6xl mb-2">🏆</div>
+          <h2 id="gameOverTitle" class="text-2xl sm:text-3xl font-bold text-amber-300 mb-2">¡Victoria!</h2>
+          <p id="gameOverDesc" class="text-sm text-slate-300 mb-5">Has derrotado al gusano enemigo.</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button id="btnRematch" class="btn-arcade btn-fire px-5 py-2.5 rounded-xl font-bold text-sm text-white">
+              🔄 Revancha
+            </button>
+            <button id="btnChooseMapEnd" class="btn-arcade px-5 py-2.5 rounded-xl font-bold text-sm text-white">
+              🗺️ Elegir Mapa
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- PANEL DE CONTROLES INFERIOR (RESPONSIVE PC Y MÓVIL) -->
+    <footer id="controlsPanel" class="w-full glass-panel border-t border-slate-700/80 px-2 py-2 sm:px-4 sm:py-2.5 z-20 shrink-0">
+      <div class="max-w-6xl mx-auto flex flex-col gap-2">
+        <!-- Fila 1: Arma Fija + Controles de PASOS (más grandes y visibles) + 3 Tipos de Tiro -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+          <!-- Arma elegida (bloqueada durante la partida) -->
+          <div id="equippedWeaponBadge" class="px-2.5 py-1.5 rounded-xl bg-slate-800/90 border border-sky-400/70 text-xs font-bold text-white flex items-center gap-1.5 shrink-0">
+            <span id="eqWeaponIcon">🚀</span>
+            <span id="eqWeaponName">Bazuca</span>
+            <span class="text-[10px] text-sky-300">🔒</span>
+          </div>
+
+          <!-- 3 Tipos de Tiro -->
+          <div class="flex items-center gap-1.5 justify-center shrink-0">
+            <button data-shot="1" class="btn-shot active px-2.5 py-2 rounded-xl bg-slate-800 border-2 border-slate-500 text-xs font-bold text-emerald-300 flex items-center gap-1">
+              <span>T1</span>
+              <span class="hidden sm:inline text-[10px] text-slate-300">Normal</span>
+            </button>
+            <button data-shot="2" class="btn-shot px-2.5 py-2 rounded-xl bg-slate-800 border-2 border-slate-500 text-xs font-bold text-sky-300 flex items-center gap-1">
+              <span>T2</span>
+              <span class="hidden sm:inline text-[10px] text-slate-300">Doble</span>
+            </button>
+            <button data-shot="3" id="btnShotSS" class="btn-shot px-2.5 py-2 rounded-xl bg-slate-800 border-2 border-slate-500 text-xs font-bold text-amber-300 flex items-center gap-1">
+              <span>SS</span>
+              <span id="ssCooldownLabel" class="text-[10px] text-amber-200">(Listo)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Fila 2: Botones grandes de PASOS (móvil/PC) + Ayuda rápida / Disparar -->
+        <div class="flex items-center justify-between gap-2">
+          <!-- Controles de Movilidad del gusano (destacados y fáciles de tocar) -->
+          <div class="flex items-center gap-2 bg-emerald-950/70 border-2 border-emerald-500/70 rounded-xl px-2 py-1.5 flex-1 sm:flex-none shadow-inner">
+            <button id="btnMoveLeft" class="w-11 h-10 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-base font-bold text-white flex items-center justify-center shadow" title="Mover izquierda">◀</button>
+            <div class="flex flex-col items-center flex-1 sm:min-w-[96px]">
+              <div class="flex items-center justify-between w-full text-[10px] font-bold leading-none mb-1">
+                <span class="text-emerald-300 uppercase">PASOS</span>
+                <span id="fuelPctText" class="text-white">100%</span>
+              </div>
+              <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-emerald-400/50">
+                <div id="fuelBar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-100" style="width: 100%"></div>
+              </div>
+            </div>
+            <button id="btnMoveRight" class="w-11 h-10 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-base font-bold text-white flex items-center justify-center shadow" title="Mover derecha">▶</button>
+          </div>
+
+          <!-- Botón Disparar principal -->
+          <button id="btnFire" class="btn-arcade btn-fire px-4 sm:px-6 h-[54px] rounded-xl font-bold text-sm sm:text-base text-white tracking-wide flex items-center justify-center gap-1.5 shrink-0">
+            <span>🔥</span>
+            <span>DISPARAR</span>
+          </button>
+        </div>
+
+        <!-- Fila 3: Ajuste fino opcional (Ángulo / Fuerza) + Tip táctil -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-3 pt-0.5">
+          <!-- Dirección y Ángulo -->
+          <div class="sm:col-span-6 flex items-center gap-2">
+            <button id="btnFlipDir" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-500 text-xs font-bold text-white shrink-0" title="Cambiar dirección">
+              <span id="dirIcon">➡️</span>
+            </button>
+            <div class="flex-1 flex flex-col">
+              <div class="flex justify-between text-[11px] font-bold leading-none mb-1">
+                <span class="text-amber-300">ÁNGULO</span>
+                <span id="angleValue" class="text-white">45°</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnAngleDown" class="w-7 h-7 rounded-md bg-slate-800 border border-slate-600 font-bold text-sm active:bg-slate-700">-</button>
+                <input id="angleSlider" type="range" min="5" max="85" value="45" class="game-slider flex-1" />
+                <button id="btnAngleUp" class="w-7 h-7 rounded-md bg-slate-800 border border-slate-600 font-bold text-sm active:bg-slate-700">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fuerza -->
+          <div class="sm:col-span-6 flex flex-col">
+            <div class="flex justify-between text-[11px] font-bold leading-none mb-1">
+              <span class="text-rose-300">FUERZA <span class="text-[9px] text-amber-200/80 font-normal ml-1">(o arrastra tu gusano 🎯)</span></span>
+              <span id="powerValue" class="text-white">60%</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnPowerDown" class="w-7 h-7 rounded-md bg-slate-800 border border-slate-600 font-bold text-sm active:bg-slate-700">-</button>
+              <input id="powerSlider" type="range" min="15" max="100" value="60" class="game-slider power-slider flex-1" />
+              <button id="btnPowerUp" class="w-7 h-7 rounded-md bg-slate-800 border border-slate-600 font-bold text-sm active:bg-slate-700">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. CONFIGURACIÓN DE AUDIO (Web Audio API sin URLs externas)
+     *************************************************************************/
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      playShot(type = 1) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type === 3 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(type === 3 ? 320 : 220, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      },
+      playExplosion(power = 1) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.4;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(500 * power, now);
+        filter.frequency.exponentialRampToValueAtTime(80, now + 0.38);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(Math.min(0.4, 0.25 * power), now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      },
+      playTick(urgent = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(urgent ? 880 : 520, now);
+        gain.gain.setValueAtTime(urgent ? 0.08 : 0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      },
+      playVictory(win = true) {
+        if (this.muted || !this.ctx) return;
+        const notes = win ? [523, 659, 784, 1046] : [392, 349, 311, 261];
+        notes.forEach((freq, i) => {
+          const now = this.ctx.currentTime + i * 0.14;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        });
+      }
+    };
+
+    /*************************************************************************
+     * 2. DEFINICIÓN DE 5 ARMAS Y 7 MAPAS
+     *************************************************************************/
+    const WEAPONS = [
+      {
+        id: 'bazooka',
+        name: 'Bazuca',
+        icon: '🚀',
+        damage: 22,
+        radius: 36,
+        speedMult: 1.0,
+        windMult: 1.0,
+        color: '#f97316',
+        desc: 'Equilibrada y precisa'
+      },
+      {
+        id: 'mortar',
+        name: 'Mortero',
+        icon: '💣',
+        damage: 30,
+        radius: 48,
+        speedMult: 0.92,
+        windMult: 0.65,
+        color: '#64748b',
+        desc: 'Gran daño y explosión'
+      },
+      {
+        id: 'cluster',
+        name: 'Racimo',
+        icon: '💥',
+        damage: 13,
+        radius: 26,
+        speedMult: 1.02,
+        windMult: 0.95,
+        color: '#eab308',
+        split: true,
+        desc: 'Se divide en 3 bombas'
+      },
+      {
+        id: 'laser',
+        name: 'Plasma',
+        icon: '⚡',
+        damage: 24,
+        radius: 28,
+        speedMult: 1.18,
+        windMult: 0.25,
+        color: '#38bdf8',
+        desc: 'Casi no le afecta el viento'
+      },
+      {
+        id: 'nuke',
+        name: 'Granada X',
+        icon: '☣️',
+        damage: 34,
+        radius: 56,
+        speedMult: 0.88,
+        windMult: 1.1,
+        color: '#a855f7',
+        desc: 'Cráter gigante y tóxico'
+      }
+    ];
+
+    const MAPS = [
+      {
+        id: 'green_islands',
+        name: 'Islas Verdes',
+        emoji: '🏝️',
+        skyTop: '#0ea5e9',
+        skyBottom: '#bae6fd',
+        groundTop: '#22c55e',
+        groundMain: '#78350f',
+        groundDeep: '#451a03',
+        waterColor: '#0284c7',
+        accent: '#fef08a',
+        gen: (t) => 0.56 + 0.14 * Math.sin(t * Math.PI * 2.2) - 0.1 * Math.cos(t * Math.PI * 4.5)
+      },
+      {
+        id: 'golden_desert',
+        name: 'Desierto Dorado',
+        emoji: '🏜️',
+        skyTop: '#f59e0b',
+        skyBottom: '#fef3c7',
+        groundTop: '#fbbf24',
+        groundMain: '#b45309',
+        groundDeep: '#78350f',
+        waterColor: '#d97706',
+        accent: '#fffbeb',
+        gen: (t) => 0.62 - 0.16 * Math.sin(t * Math.PI) + 0.08 * Math.sin(t * Math.PI * 5)
+      },
+      {
+        id: 'ice_peak',
+        name: 'Pico Helado',
+        emoji: '🏔️',
+        skyTop: '#1e3a8a',
+        skyBottom: '#cbd5e1',
+        groundTop: '#f8fafc',
+        groundMain: '#38bdf8',
+        groundDeep: '#0369a1',
+        waterColor: '#0c4a6e',
+        accent: '#e0f2fe',
+        gen: (t) => 0.72 - 0.30 * Math.pow(Math.sin(t * Math.PI), 1.4) + 0.05 * Math.cos(t * Math.PI * 6)
+      },
+      {
+        id: 'lava_volcano',
+        name: 'Volcán de Lava',
+        emoji: '🌋',
+        skyTop: '#450a0a',
+        skyBottom: '#ea580c',
+        groundTop: '#ef4444',
+        groundMain: '#292524',
+        groundDeep: '#0c0a09',
+        waterColor: '#dc2626',
+        accent: '#fde047',
+        gen: (t) => 0.60 + 0.18 * Math.cos(t * Math.PI * 2) - 0.09 * Math.abs(Math.sin(t * Math.PI * 3))
+      },
+      {
+        id: 'ancient_ruins',
+        name: 'Ruinas Antiguas',
+        emoji: '🏛️',
+        skyTop: '#334155',
+        skyBottom: '#94a3b8',
+        groundTop: '#84cc16',
+        groundMain: '#57534e',
+        groundDeep: '#292524',
+        waterColor: '#0f766e',
+        accent: '#d9f99d',
+        gen: (t) => {
+          const step = Math.floor(t * 7) / 7;
+          return 0.50 + 0.15 * Math.sin(step * Math.PI * 3) + 0.04 * Math.cos(t * Math.PI * 8);
+        }
+      },
+      {
+        id: 'night_valley',
+        name: 'Valle Nocturno',
+        emoji: '🌙',
+        skyTop: '#020617',
+        skyBottom: '#1e1b4b',
+        groundTop: '#6366f1',
+        groundMain: '#1e293b',
+        groundDeep: '#0f172a',
+        waterColor: '#312e81',
+        accent: '#f8fafc',
+        gen: (t) => 0.55 + 0.17 * Math.sin(t * Math.PI * 2.8 + 0.5) + 0.06 * Math.cos(t * Math.PI * 5.2)
+      },
+      {
+        id: 'red_canyon',
+        name: 'Cañón Rojo',
+        emoji: '🪨',
+        skyTop: '#9a3412',
+        skyBottom: '#fed7aa',
+        groundTop: '#ea580c',
+        groundMain: '#7c2d12',
+        groundDeep: '#431407',
+        waterColor: '#0369a1',
+        accent: '#ffedd5',
+        gen: (t) => {
+          if (t > 0.36 && t < 0.64) return 0.72 + 0.04 * Math.sin(t * 25);
+          return 0.44 + 0.06 * Math.sin(t * Math.PI * 4);
+        }
+      }
+    ];
+
+    /*************************************************************************
+     * 3. ESTADO GLOBAL DEL JUEGO
+     *************************************************************************/
+    const WORLD_W = 2200;
+    const WORLD_H = 720;
+    const GRAVITY = 380;
+    const TURN_DURATION = 20;
+    const MAX_MOVE_FUEL = 150; // +50% más pasos disponibles
+    const WORM_SPEED = 95;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvasContainer');
+
+    let terrain = new Float32Array(WORLD_W);
+    let currentMap = MAPS[0];
+    let stars = [];
+    let clouds = [];
+    let windParticles = [];
+
+    let worms = {
+      player: null,
+      bot: null
+    };
+
+    // Cámara dinámica (sigue al jugador, al bot o al proyectil)
+    const camera = {
+      x: 0,
+      y: 0,
+      targetX: 0,
+      targetY: 0,
+      viewW: 1200,
+      viewH: 600
+    };
+
+    // Entrada continua de movimiento (botones táctiles o teclado)
+    const moveInput = {
+      left: false,
+      right: false
+    };
+
+    // Estado de apuntado tipo resortera (Angry Birds) sobre el gusano
+    let lastRenderScale = 1;
+    const aimDrag = {
+      active: false,
+      pointerId: null,
+      worldX: 0,
+      worldY: 0,
+      pullDist: 0
+    };
+
+    // Estado para movimiento táctil directo en la parte inferior del mapa
+    const walkTouch = {
+      active: false,
+      pointerId: null
+    };
+
+    let state = {
+      phase: 'menu', // 'menu' | 'playerTurn' | 'botThinking' | 'firing' | 'gameover'
+      turn: 'player',
+      timer: TURN_DURATION,
+      lastTimerTick: TURN_DURATION,
+      wind: 0, // -12 a +12
+      selectedWeapon: 0,
+      botWeapon: 0,
+      selectedShot: 1, // 1: Tiro 1, 2: Tiro 2 (Doble), 3: SS
+      playerSSCooldown: 0,
+      botSSCooldown: 0,
+      difficulty: 'normal',
+      shakeTime: 0,
+      shakeMag: 0,
+      botDelay: 0,
+      bannerTimer: 0
+    };
+
+    let projectiles = [];
+    let particles = [];
+    let floatingTexts = [];
+    let animationId = null;
+    let lastTime = 0;
+
+    // Referencias DOM
+    const el = {
+      playerHpText: document.getElementById('playerHpText'),
+      playerHpBar: document.getElementById('playerHpBar'),
+      botHpText: document.getElementById('botHpText'),
+      botHpBar: document.getElementById('botHpBar'),
+      windArrow: document.getElementById('windArrow'),
+      windValue: document.getElementById('windValue'),
+      windHudBadge: document.getElementById('windHudBadge'),
+      turnLabel: document.getElementById('turnLabel'),
+      timerText: document.getElementById('timerText'),
+      currentMapNameHud: document.getElementById('currentMapNameHud'),
+      eventBanner: document.getElementById('eventBanner'),
+      mapModal: document.getElementById('mapModal'),
+      mapGrid: document.getElementById('mapGrid'),
+      weaponStartGrid: document.getElementById('weaponStartGrid'),
+      eqWeaponIcon: document.getElementById('eqWeaponIcon'),
+      eqWeaponName: document.getElementById('eqWeaponName'),
+      fuelBar: document.getElementById('fuelBar'),
+      fuelPctText: document.getElementById('fuelPctText'),
+      btnMoveLeft: document.getElementById('btnMoveLeft'),
+      btnMoveRight: document.getElementById('btnMoveRight'),
+      gameOverModal: document.getElementById('gameOverModal'),
+      gameOverEmoji: document.getElementById('gameOverEmoji'),
+      gameOverTitle: document.getElementById('gameOverTitle'),
+      gameOverDesc: document.getElementById('gameOverDesc'),
+      angleSlider: document.getElementById('angleSlider'),
+      angleValue: document.getElementById('angleValue'),
+      powerSlider: document.getElementById('powerSlider'),
+      powerValue: document.getElementById('powerValue'),
+      dirIcon: document.getElementById('dirIcon'),
+      btnFire: document.getElementById('btnFire'),
+      btnFlipDir: document.getElementById('btnFlipDir'),
+      btnShotSS: document.getElementById('btnShotSS'),
+      ssCooldownLabel: document.getElementById('ssCooldownLabel'),
+      difficultySelect: document.getElementById('difficultySelect')
+    };
+
+    /*************************************************************************
+     * 4. INICIALIZACIÓN DE UI (MAPAS Y ARMAS)
+     *************************************************************************/
+    function buildMapSelector() {
+      el.mapGrid.innerHTML = '';
+      MAPS.forEach((m) => {
+        const card = document.createElement('button');
+        const active = m.id === currentMap.id;
+        card.className = `p-2.5 rounded-xl border-2 text-left transition flex flex-col gap-1.5 ${
+          active
+            ? 'border-amber-400 bg-slate-800 shadow-lg shadow-amber-500/20'
+            : 'border-slate-700 bg-slate-800/70 hover:border-slate-500'
+        }`;
+        card.innerHTML = `
+          <div class="w-full h-14 rounded-lg relative overflow-hidden border border-white/10" style="background: linear-gradient(180deg, ${m.skyTop}, ${m.skyBottom});">
+            <div class="absolute bottom-0 left-0 right-0 h-6" style="background: linear-gradient(180deg, ${m.groundTop} 0%, ${m.groundTop} 28%, ${m.groundMain} 28%, ${m.groundDeep} 100%); clip-path: polygon(0% 45%, 22% 15%, 48% 55%, 74% 10%, 100% 40%, 100% 100%, 0% 100%);"></div>
+            <span class="absolute top-1 right-1.5 text-lg drop-shadow">${m.emoji}</span>
+          </div>
+          <span class="text-xs font-bold text-white truncate">${m.name}</span>
+        `;
+        card.addEventListener('click', () => {
+          currentMap = m;
+          buildMapSelector();
+          generateMap();
+        });
+        el.mapGrid.appendChild(card);
+      });
+    }
+
+    function buildWeaponsBar() {
+      // Actualizar el selector inicial de arma en el modal
+      if (el.weaponStartGrid) {
+        el.weaponStartGrid.innerHTML = '';
+        WEAPONS.forEach((w, idx) => {
+          const btn = document.createElement('button');
+          const active = idx === state.selectedWeapon;
+          btn.className = `p-2 rounded-xl border-2 text-center transition flex flex-col items-center gap-0.5 ${
+            active
+              ? 'border-sky-400 bg-sky-900/50 shadow-lg shadow-sky-500/20'
+              : 'border-slate-700 bg-slate-800/70 hover:border-slate-500'
+          }`;
+          btn.innerHTML = `
+            <span class="text-xl">${w.icon}</span>
+            <span class="text-xs font-bold text-white">${w.name}</span>
+            <span class="text-[9px] text-slate-300 leading-tight">${w.desc}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.selectedWeapon = idx;
+            buildWeaponsBar();
+          });
+          el.weaponStartGrid.appendChild(btn);
+        });
+      }
+
+      // Actualizar insignia de arma fija en la barra inferior
+      const eq = WEAPONS[state.selectedWeapon];
+      if (eq && el.eqWeaponIcon && el.eqWeaponName) {
+        el.eqWeaponIcon.textContent = eq.icon;
+        el.eqWeaponName.textContent = eq.name;
+      }
+    }
+
+    /*************************************************************************
+     * 5. GENERACIÓN DE MAPA Y ENTIDADES
+     *************************************************************************/
+    function generateMap() {
+      for (let x = 0; x < WORLD_W; x++) {
+        const t = x / WORLD_W;
+        let h = currentMap.gen(t);
+        // Suavizado ligero
+        h = Math.max(0.28, Math.min(0.84, h));
+        terrain[x] = h * WORLD_H;
+      }
+
+      // Estrellas para mapas nocturnos/oscuros
+      stars = Array.from({ length: 110 }, () => ({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * (WORLD_H * 0.65),
+        r: Math.random() * 1.8 + 0.6,
+        alpha: Math.random() * 0.8 + 0.2
+      }));
+
+      // Nubes decorativas
+      clouds = Array.from({ length: 11 }, () => ({
+        x: Math.random() * WORLD_W,
+        y: 45 + Math.random() * 160,
+        scale: 0.7 + Math.random() * 0.9,
+        speed: 6 + Math.random() * 10
+      }));
+
+      // Partículas de viento visibles en el aire
+      windParticles = Array.from({ length: 42 }, () => ({
+        x: Math.random() * WORLD_W,
+        y: Math.random() * (WORLD_H * 0.85),
+        len: 14 + Math.random() * 24,
+        speedMult: 0.7 + Math.random() * 0.8,
+        alpha: 0.15 + Math.random() * 0.35
+      }));
+
+      el.currentMapNameHud.textContent = currentMap.name;
+    }
+
+    function createWorm(x, isPlayer) {
+      const y = getGroundY(x);
+      return {
+        x,
+        y,
+        vy: 0,
+        radius: 17,
+        hp: 100,
+        maxHp: 100,
+        angle: 45,
+        power: 60,
+        fuel: MAX_MOVE_FUEL,
+        dir: isPlayer ? 1 : -1, // 1 derecha, -1 izquierda
+        isPlayer,
+        color: isPlayer ? '#10b981' : '#f43f5e',
+        colorDark: isPlayer ? '#047857' : '#be123c',
+        belly: isPlayer ? '#a7f3d0' : '#fecdd3',
+        recoil: 0
+      };
+    }
+
+    function getGroundY(x) {
+      const ix = Math.max(0, Math.min(WORLD_W - 1, Math.round(x)));
+      return terrain[ix];
+    }
+
+    function startNewMatch() {
+      AudioSys.init();
+      state.difficulty = el.difficultySelect.value;
+      generateMap();
+
+      const px = 220 + Math.random() * 280;
+      const bx = WORLD_W - 220 - Math.random() * 280;
+      worms.player = createWorm(px, true);
+      worms.bot = createWorm(bx, false);
+
+      // El bot también usa un arma fija durante toda la partida
+      state.botWeapon = Math.floor(Math.random() * WEAPONS.length);
+      buildWeaponsBar();
+
+      projectiles = [];
+      particles = [];
+      floatingTexts = [];
+      state.playerSSCooldown = 0;
+      state.botSSCooldown = 0;
+      state.selectedShot = 1;
+      state.turn = 'player';
+      state.wind = randomWind();
+
+      el.mapModal.classList.add('hidden');
+      el.gameOverModal.classList.add('hidden');
+
+      updateHud();
+      syncControls();
+      beginTurn('player');
+    }
+
+    function randomWind() {
+      // 25% de probabilidad de que NO haya viento en el turno
+      if (Math.random() < 0.25) return 0;
+      return Math.round((Math.random() * 22 - 11));
+    }
+
+    function beginTurn(who) {
+      state.turn = who;
+      state.timer = TURN_DURATION;
+      state.lastTimerTick = TURN_DURATION;
+      // Cambiar viento con posibilidad de calma (sin viento)
+      if (Math.random() < 0.22) {
+        state.wind = 0;
+      } else {
+        state.wind = Math.max(-12, Math.min(12, state.wind + Math.round(Math.random() * 8 - 4)));
+      }
+      moveInput.left = false;
+      moveInput.right = false;
+
+      if (who === 'player') {
+        if (worms.player) worms.player.fuel = MAX_MOVE_FUEL;
+        if (state.playerSSCooldown > 0) state.playerSSCooldown--;
+        if (state.selectedShot === 3 && state.playerSSCooldown > 0) {
+          state.selectedShot = 1;
+        }
+        state.phase = 'playerTurn';
+        showBanner('🎯 ¡Tu turno! (20s)', 2.0);
+      } else {
+        if (worms.bot) worms.bot.fuel = MAX_MOVE_FUEL;
+        if (state.botSSCooldown > 0) state.botSSCooldown--;
+        state.phase = 'botThinking';
+        state.botDelay = 1.1 + Math.random() * 0.9;
+        showBanner('🤖 Turno del Bot...', 1.8);
+      }
+      updateHud();
+      syncControls();
+    }
+
+    function showBanner(text, duration = 2.0) {
+      if (!el.eventBanner) return;
+      el.eventBanner.textContent = text;
+      el.eventBanner.classList.remove('hidden');
+      state.bannerTimer = duration;
+    }
+
+    function updateHud() {
+      if (worms.player) {
+        const pct = Math.max(0, (worms.player.hp / worms.player.maxHp) * 100);
+        el.playerHpBar.style.width = `${pct}%`;
+        el.playerHpText.textContent = `${Math.max(0, Math.round(worms.player.hp))}/${worms.player.maxHp}`;
+      }
+      if (worms.bot) {
+        const pct = Math.max(0, (worms.bot.hp / worms.bot.maxHp) * 100);
+        el.botHpBar.style.width = `${pct}%`;
+        el.botHpText.textContent = `${Math.max(0, Math.round(worms.bot.hp))}/${worms.bot.maxHp}`;
+      }
+
+      if (state.wind > 0) {
+        el.windValue.textContent = Math.abs(state.wind);
+        el.windArrow.textContent = '→';
+        el.windHudBadge.className = 'flex items-center gap-1 text-xs sm:text-sm font-bold text-sky-300 mt-0.5';
+      } else if (state.wind < 0) {
+        el.windValue.textContent = Math.abs(state.wind);
+        el.windArrow.textContent = '←';
+        el.windHudBadge.className = 'flex items-center gap-1 text-xs sm:text-sm font-bold text-sky-300 mt-0.5';
+      } else {
+        el.windValue.textContent = 'NO';
+        el.windArrow.textContent = '○';
+        el.windHudBadge.className = 'flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-400 mt-0.5';
+      }
+
+      if (worms.player && el.fuelBar) {
+        const fuelPct = Math.max(0, Math.round((worms.player.fuel / MAX_MOVE_FUEL) * 100));
+        el.fuelBar.style.width = `${fuelPct}%`;
+        if (el.fuelPctText) el.fuelPctText.textContent = `${fuelPct}%`;
+      }
+
+      const t = Math.max(0, Math.ceil(state.timer));
+      el.timerText.textContent = t;
+      if (t <= 5 && (state.phase === 'playerTurn' || state.phase === 'botThinking')) {
+        el.timerText.classList.add('timer-urgent');
+      } else {
+        el.timerText.classList.remove('timer-urgent');
+      }
+
+      el.turnLabel.textContent = state.turn === 'player' ? 'TÚ' : 'BOT';
+      el.turnLabel.className = `text-[9px] sm:text-[10px] font-semibold uppercase tracking-wide leading-none ${
+        state.turn === 'player' ? 'text-emerald-300' : 'text-rose-300'
+      }`;
+    }
+
+    function syncControls() {
+      const enabled = state.phase === 'playerTurn';
+      el.btnFire.disabled = !enabled;
+      el.angleSlider.disabled = !enabled;
+      el.powerSlider.disabled = !enabled;
+      el.btnFlipDir.disabled = !enabled;
+      if (el.btnMoveLeft) el.btnMoveLeft.disabled = !enabled || (worms.player && worms.player.fuel <= 0);
+      if (el.btnMoveRight) el.btnMoveRight.disabled = !enabled || (worms.player && worms.player.fuel <= 0);
+      if (worms.player) {
+        el.angleSlider.value = Math.round(worms.player.angle);
+        el.angleValue.textContent = `${Math.round(worms.player.angle)}°`;
+        el.powerSlider.value = Math.round(worms.player.power);
+        el.powerValue.textContent = `${Math.round(worms.player.power)}%`;
+        el.dirIcon.textContent = worms.player.dir === 1 ? '➡️' : '⬅️';
+      }
+
+      // Actualizar botones de 3 tipos de tiro
+      document.querySelectorAll('.btn-shot').forEach((btn) => {
+        const s = Number(btn.dataset.shot);
+        btn.classList.toggle('active', s === state.selectedShot);
+        btn.disabled = !enabled || (s === 3 && state.playerSSCooldown > 0);
+      });
+
+      el.ssCooldownLabel.textContent =
+        state.playerSSCooldown > 0 ? `(${state.playerSSCooldown}t)` : '(Listo)';
+    }
+
+    /*************************************************************************
+     * 6. FÍSICA DE DISPAROS, EXPLOSIONES Y DAÑO
+     *************************************************************************/
+    function fireWeapon(shooter, weaponIdx, shotType) {
+      const weapon = WEAPONS[weaponIdx];
+      state.phase = 'firing';
+      syncControls();
+
+      const rad = (shooter.angle * Math.PI) / 180;
+      const baseSpeed = (shooter.power / 100) * 690 * weapon.speedMult + 140;
+      const muzzleX = shooter.x + Math.cos(rad) * shooter.dir * 26;
+      const muzzleY = shooter.y - 18 - Math.sin(rad) * 26;
+
+      shooter.recoil = 8;
+      AudioSys.playShot(shotType);
+
+      if (shotType === 3) {
+        if (shooter.isPlayer) state.playerSSCooldown = 3;
+        else state.botSSCooldown = 3;
+      }
+
+      const spawnProj = (angleOffset = 0, powerMult = 1.0, isChild = false) => {
+        const a = rad + (angleOffset * Math.PI) / 180;
+        const spd = baseSpeed * powerMult;
+        projectiles.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(a) * shooter.dir * spd,
+          vy: -Math.sin(a) * spd,
+          weapon,
+          shotType,
+          owner: shooter.isPlayer ? 'player' : 'bot',
+          isChild,
+          hasSplit: false,
+          radius: shotType === 3 ? 9 : isChild ? 5 : 6.5,
+          trail: []
+        });
+      };
+
+      if (shotType === 1) {
+        spawnProj(0, 1.0);
+      } else if (shotType === 2) {
+        // Tiro doble: dos proyectiles con ligera separación
+        spawnProj(-3.5, 0.96);
+        spawnProj(3.5, 1.04);
+      } else {
+        // Tiro SS: súper proyectil potenciado
+        spawnProj(0, 1.02);
+      }
+
+      // Chispas de salida
+      for (let i = 0; i < 12; i++) {
+        particles.push({
+          x: muzzleX,
+          y: muzzleY,
+          vx: Math.cos(rad) * shooter.dir * (60 + Math.random() * 140) + (Math.random() - 0.5) * 60,
+          vy: -Math.sin(rad) * (60 + Math.random() * 140) + (Math.random() - 0.5) * 60,
+          life: 0.35 + Math.random() * 0.2,
+          maxLife: 0.55,
+          size: 2 + Math.random() * 3,
+          color: shotType === 3 ? '#fde047' : weapon.color
+        });
+      }
+    }
+
+    function explodeAt(x, y, weapon, shotType, isChild = false) {
+      let radius = weapon.radius;
+      let maxDmg = weapon.damage;
+
+      if (shotType === 2) {
+        radius *= 0.85;
+        maxDmg *= 0.65; // Dos tiros juntos superan al T1
+      } else if (shotType === 3) {
+        radius *= 1.45;
+        maxDmg *= 1.55;
+      }
+      if (isChild) {
+        radius *= 0.85;
+        maxDmg *= 0.85;
+      }
+
+      // Sonido y sacudida de pantalla
+      AudioSys.playExplosion(radius / 38);
+      state.shakeTime = shotType === 3 ? 0.38 : 0.22;
+      state.shakeMag = shotType === 3 ? 12 : 6;
+
+      // Deformar terreno (cráter)
+      const startX = Math.max(0, Math.floor(x - radius));
+      const endX = Math.min(WORLD_W - 1, Math.ceil(x + radius));
+      for (let ix = startX; ix <= endX; ix++) {
+        const dx = ix - x;
+        const depth = Math.sqrt(Math.max(0, radius * radius - dx * dx));
+        const craterBottom = y + depth * 0.85;
+        if (craterBottom > terrain[ix]) {
+          terrain[ix] = Math.min(WORLD_H - 12, Math.max(terrain[ix], craterBottom));
+        }
+      }
+
+      // Partículas de explosión
+      const count = shotType === 3 ? 42 : 26;
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * (radius * 4.5);
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 40,
+          life: 0.45 + Math.random() * 0.45,
+          maxLife: 0.9,
+          size: 3 + Math.random() * 5,
+          color: i % 3 === 0 ? '#fef08a' : i % 2 === 0 ? weapon.color : '#ef4444'
+        });
+      }
+
+      // Calcular daño a ambos gusanos
+      [worms.player, worms.bot].forEach((w) => {
+        if (!w) return;
+        const dist = Math.hypot(w.x - x, (w.y - 14) - y);
+        const hitRadius = radius + w.radius + 10;
+        if (dist < hitRadius) {
+          const factor = 1 - dist / hitRadius;
+          const dmg = Math.max(3, Math.round(maxDmg * (0.35 + 0.65 * factor)));
+          w.hp = Math.max(0, w.hp - dmg);
+          w.vy = -120 * factor;
+          floatingTexts.push({
+            x: w.x,
+            y: w.y - 46,
+            text: `-${dmg}`,
+            color: shotType === 3 ? '#fde047' : '#fb7185',
+            life: 1.25
+          });
+        }
+      });
+
+      updateHud();
+    }
+
+    /*************************************************************************
+     * 7. INTELIGENCIA ARTIFICIAL DEL BOT
+     *************************************************************************/
+    function performBotShot() {
+      const bot = worms.bot;
+      const target = worms.player;
+      bot.dir = target.x >= bot.x ? 1 : -1;
+
+      const weaponIdx = state.botWeapon;
+      const weapon = WEAPONS[weaponIdx];
+
+      // Elección de tipo de tiro
+      let shotType = 1;
+      const r = Math.random();
+      if (state.botSSCooldown === 0 && r < 0.25) shotType = 3;
+      else if (r < 0.58) shotType = 2;
+
+      // Simulación para encontrar mejor ángulo y fuerza
+      let bestAngle = 45;
+      let bestPower = 60;
+      let bestErr = Infinity;
+
+      const angleCandidates = [30, 40, 48, 56, 64, 72];
+      for (const ang of angleCandidates) {
+        for (let pwr = 25; pwr <= 100; pwr += 4) {
+          const simErr = simulateTrajectory(bot, target, ang, pwr, weapon);
+          if (simErr < bestErr) {
+            bestErr = simErr;
+            bestAngle = ang;
+            bestPower = pwr;
+          }
+        }
+      }
+
+      // Margen de error según dificultad
+      let spreadAngle = 6;
+      let spreadPower = 11;
+      if (state.difficulty === 'easy') {
+        spreadAngle = 10;
+        spreadPower = 18;
+      } else if (state.difficulty === 'hard') {
+        spreadAngle = 2.5;
+        spreadPower = 5;
+      }
+
+      bot.angle = Math.max(10, Math.min(82, bestAngle + (Math.random() * 2 - 1) * spreadAngle));
+      bot.power = Math.max(20, Math.min(100, bestPower + (Math.random() * 2 - 1) * spreadPower));
+
+      showBanner(`🤖 Bot usa ${weapon.icon} ${weapon.name} (${shotType === 3 ? 'SS' : 'T' + shotType})`, 1.8);
+      fireWeapon(bot, weaponIdx, shotType);
+    }
+
+    function simulateTrajectory(shooter, target, angleDeg, powerPct, weapon) {
+      const rad = (angleDeg * Math.PI) / 180;
+      const spd = (powerPct / 100) * 690 * weapon.speedMult + 140;
+      let x = shooter.x + Math.cos(rad) * shooter.dir * 26;
+      let y = shooter.y - 18 - Math.sin(rad) * 26;
+      let vx = Math.cos(rad) * shooter.dir * spd;
+      let vy = -Math.sin(rad) * spd;
+      const dt = 0.04;
+      const windAccel = state.wind * 18 * weapon.windMult;
+
+      for (let i = 0; i < 160; i++) {
+        vx += windAccel * dt;
+        vy += GRAVITY * dt;
+        x += vx * dt;
+        y += vy * dt;
+        if (x < 0 || x >= WORLD_W || y > WORLD_H) break;
+        if (y >= getGroundY(x)) {
+          return Math.hypot(x - target.x, y - (target.y - 12));
+        }
+      }
+      return 9999;
+    }
+
+    /*************************************************************************
+     * 8. BUCLE PRINCIPAL (UPDATE & RENDER)
+     *************************************************************************/
+    function update(dt) {
+      // Nubes
+      clouds.forEach((c) => {
+        c.x += (c.speed + state.wind * 2.5) * dt;
+        if (c.x > WORLD_W + 90) c.x = -90;
+        if (c.x < -90) c.x = WORLD_W + 90;
+      });
+
+      // Partículas visuales del viento
+      if (state.wind !== 0) {
+        windParticles.forEach((wp) => {
+          wp.x += state.wind * 22 * wp.speedMult * dt;
+          wp.y += 10 * dt;
+          if (wp.x > WORLD_W + 40) wp.x = -40;
+          if (wp.x < -40) wp.x = WORLD_W + 40;
+          if (wp.y > WORLD_H) wp.y = 0;
+        });
+      }
+
+      // Movilidad del gusano del jugador (durante su turno)
+      if (state.phase === 'playerTurn' && worms.player && worms.player.fuel > 0) {
+        let moveDir = 0;
+        if (moveInput.left) moveDir -= 1;
+        if (moveInput.right) moveDir += 1;
+
+        if (moveDir !== 0) {
+          const nextX = Math.max(30, Math.min(WORLD_W - 30, worms.player.x + moveDir * WORM_SPEED * dt));
+          const currY = getGroundY(worms.player.x);
+          const nextY = getGroundY(nextX);
+          // Permitir subir pendientes razonables (evita paredes verticales)
+          if (currY - nextY < 14) {
+            worms.player.x = nextX;
+            worms.player.y = nextY;
+            worms.player.dir = moveDir;
+            worms.player.fuel = Math.max(0, worms.player.fuel - 36 * dt);
+            syncControls();
+            updateHud();
+          }
+        }
+      }
+
+      // Sacudida de cámara
+      if (state.shakeTime > 0) {
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+      }
+
+      // Gravedad y retroceso para gusanos
+      [worms.player, worms.bot].forEach((w) => {
+        if (!w) return;
+        if (w.recoil > 0) w.recoil = Math.max(0, w.recoil - dt * 28);
+        const groundY = getGroundY(w.x);
+        if (w.y < groundY || w.vy < 0) {
+          w.vy += GRAVITY * dt;
+          w.y += w.vy * dt;
+          if (w.y >= groundY) {
+            w.y = groundY;
+            w.vy = 0;
+          }
+        } else {
+          w.y = groundY;
+        }
+      });
+
+      // Temporizador de 20 segundos
+      if (state.phase === 'playerTurn' || state.phase === 'botThinking') {
+        state.timer -= dt;
+        const ceilT = Math.ceil(state.timer);
+        if (ceilT !== state.lastTimerTick && ceilT >= 0 && ceilT <= 5) {
+          AudioSys.playTick(ceilT <= 3);
+          state.lastTimerTick = ceilT;
+        }
+        updateHud();
+
+        if (state.timer <= 0) {
+          showBanner('⏰ ¡Se acabó el tiempo! Pierdes el turno', 2.0);
+          beginTurn(state.turn === 'player' ? 'bot' : 'player');
+        }
+      }
+
+      // Lógica del bot
+      if (state.phase === 'botThinking') {
+        state.botDelay -= dt;
+        if (state.botDelay <= 0) {
+          performBotShot();
+        }
+      }
+
+      // Proyectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        const windAccel = state.wind * 18 * p.weapon.windMult;
+        p.vx += windAccel * dt;
+        p.vy += GRAVITY * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 18) p.trail.shift();
+
+        // División del arma de racimo al empezar a caer
+        if (p.weapon.split && !p.isChild && !p.hasSplit && p.vy > 45) {
+          p.hasSplit = true;
+          [-95, 95].forEach((dvx) => {
+            projectiles.push({
+              x: p.x,
+              y: p.y,
+              vx: p.vx + dvx,
+              vy: p.vy - 40,
+              weapon: p.weapon,
+              shotType: p.shotType,
+              owner: p.owner,
+              isChild: true,
+              hasSplit: true,
+              radius: 5,
+              trail: []
+            });
+          });
+        }
+
+        // Impacto fuera de límites
+        if (p.x < -60 || p.x > WORLD_W + 60 || p.y > WORLD_H + 60) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        // Impacto directo con gusano
+        let hitWorm = false;
+        const target = p.owner === 'player' ? worms.bot : worms.player;
+        if (target && Math.hypot(p.x - target.x, p.y - (target.y - 16)) < target.radius + p.radius + 4) {
+          hitWorm = true;
+        }
+
+        // Impacto con el terreno
+        const groundY = p.x >= 0 && p.x < WORLD_W ? getGroundY(p.x) : WORLD_H + 100;
+        if (hitWorm || p.y >= groundY) {
+          explodeAt(p.x, Math.min(p.y, groundY), p.weapon, p.shotType, p.isChild);
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Comprobar fin de disparos
+      if (state.phase === 'firing' && projectiles.length === 0) {
+        if (checkGameOver()) return;
+        beginTurn(state.turn === 'player' ? 'bot' : 'player');
+      }
+
+      // Partículas
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy += 260 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      // Textos flotantes de daño
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 36 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      // Ocultar banner temporal
+      if (state.bannerTimer > 0) {
+        state.bannerTimer -= dt;
+        if (state.bannerTimer <= 0 && el.eventBanner) {
+          el.eventBanner.classList.add('hidden');
+        }
+      }
+
+      // Actualización suave de la cámara
+      updateCamera(dt);
+    }
+
+    function updateCamera(dt) {
+      let focusX = WORLD_W / 2;
+      let focusY = WORLD_H / 2;
+
+      if (projectiles.length > 0) {
+        // La cámara sigue al disparo principal
+        const p = projectiles[0];
+        focusX = p.x;
+        focusY = p.y;
+      } else if (state.phase === 'playerTurn' && worms.player) {
+        focusX = worms.player.x;
+        focusY = worms.player.y - 60;
+      } else if (state.phase === 'botThinking' && worms.bot) {
+        focusX = worms.bot.x;
+        focusY = worms.bot.y - 60;
+      } else if (worms.player) {
+        focusX = worms.player.x;
+        focusY = worms.player.y - 40;
+      }
+
+      camera.targetX = Math.max(0, Math.min(WORLD_W - camera.viewW, focusX - camera.viewW / 2));
+      camera.targetY = Math.max(0, Math.min(WORLD_H - camera.viewH, focusY - camera.viewH / 2));
+
+      const lerpSpeed = projectiles.length > 0 ? 10 : 4.5;
+      camera.x += (camera.targetX - camera.x) * Math.min(1, lerpSpeed * dt);
+      camera.y += (camera.targetY - camera.y) * Math.min(1, lerpSpeed * dt);
+    }
+
+    function checkGameOver() {
+      if (worms.bot.hp <= 0 || worms.player.hp <= 0) {
+        state.phase = 'gameover';
+        const playerWon = worms.bot.hp <= 0 && worms.player.hp > 0;
+        const draw = worms.bot.hp <= 0 && worms.player.hp <= 0;
+
+        AudioSys.playVictory(playerWon);
+        el.gameOverModal.classList.remove('hidden');
+
+        if (draw) {
+          el.gameOverEmoji.textContent = '🤝';
+          el.gameOverTitle.textContent = '¡Empate!';
+          el.gameOverDesc.textContent = 'Ambos gusanos cayeron al mismo tiempo.';
+        } else if (playerWon) {
+          el.gameOverEmoji.textContent = '🏆';
+          el.gameOverTitle.textContent = '¡Victoria!';
+          el.gameOverDesc.textContent = `Has derrotado al Bot en ${currentMap.name}.`;
+        } else {
+          el.gameOverEmoji.textContent = '💀';
+          el.gameOverTitle.textContent = 'Derrota';
+          el.gameOverDesc.textContent = 'El Bot fue más certero esta vez. ¡Inténtalo de nuevo!';
+        }
+        syncControls();
+        return true;
+      }
+      return false;
+    }
+
+    function render() {
+      const dpr = window.devicePixelRatio || 1;
+      const cw = canvas.width / dpr;
+      const ch = canvas.height / dpr;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // Calcular vista de cámara manteniendo buena escala en PC y móvil
+      const zoom = Math.max(ch / WORLD_H, cw < 640 ? 0.62 : 0.85);
+      camera.viewW = Math.min(WORLD_W, cw / zoom);
+      camera.viewH = Math.min(WORLD_H, ch / zoom);
+      const scale = Math.min(cw / camera.viewW, ch / camera.viewH);
+      lastRenderScale = scale;
+
+      // Fondo de cielo a pantalla completa
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, ch);
+      skyGrad.addColorStop(0, currentMap.skyTop);
+      skyGrad.addColorStop(1, currentMap.skyBottom);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Sacudida de cámara
+      let shakeX = 0, shakeY = 0;
+      if (state.shakeTime > 0) {
+        shakeX = (Math.random() * 2 - 1) * state.shakeMag;
+        shakeY = (Math.random() * 2 - 1) * state.shakeMag;
+      }
+
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+      ctx.scale(scale, scale);
+      ctx.translate(-camera.x, -camera.y);
+      if (currentMap.id === 'night_valley' || currentMap.id === 'lava_volcano' || currentMap.id === 'ice_peak') {
+        stars.forEach((s) => {
+          ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Sol / Luna
+      ctx.fillStyle = currentMap.accent;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(currentMap.id === 'night_valley' ? 980 : 180, 95, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Nubes
+      clouds.forEach((c) => {
+        ctx.fillStyle = currentMap.id === 'lava_volcano' ? 'rgba(68,64,60,0.55)' : 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 24 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 24 * c.scale, c.y - 8 * c.scale, 28 * c.scale, 0, Math.PI * 2);
+        ctx.arc(c.x + 50 * c.scale, c.y, 22 * c.scale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Líneas de viento visibles en el mapa cuando hay viento
+      if (state.wind !== 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 2;
+        windParticles.forEach((wp) => {
+          ctx.globalAlpha = wp.alpha;
+          ctx.beginPath();
+          ctx.moveTo(wp.x, wp.y);
+          ctx.lineTo(wp.x + (state.wind > 0 ? wp.len : -wp.len), wp.y);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Terreno destructible
+      const groundGrad = ctx.createLinearGradient(0, WORLD_H * 0.35, 0, WORLD_H);
+      groundGrad.addColorStop(0, currentMap.groundMain);
+      groundGrad.addColorStop(1, currentMap.groundDeep);
+
+      ctx.beginPath();
+      ctx.moveTo(0, WORLD_H);
+      for (let x = 0; x < WORLD_W; x += 2) {
+        ctx.lineTo(x, terrain[x]);
+      }
+      ctx.lineTo(WORLD_W, WORLD_H);
+      ctx.closePath();
+      ctx.fillStyle = groundGrad;
+      ctx.fill();
+
+      // Borde superior del terreno (pasto, nieve, arena, lava)
+      ctx.beginPath();
+      for (let x = 0; x < WORLD_W; x += 2) {
+        if (x === 0) ctx.moveTo(x, terrain[x]);
+        else ctx.lineTo(x, terrain[x]);
+      }
+      ctx.strokeStyle = currentMap.groundTop;
+      ctx.lineWidth = 10;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // Agua/lava en el fondo
+      ctx.fillStyle = currentMap.waterColor;
+      ctx.globalAlpha = 0.72;
+      ctx.fillRect(0, WORLD_H - 16, WORLD_W, 16);
+      ctx.globalAlpha = 1;
+
+      // Guía de puntería sutil para el jugador en su turno
+      if (state.phase === 'playerTurn' && worms.player) {
+        if (aimDrag.active) {
+          drawSlingshotGuide(worms.player);
+        } else {
+          drawAimGuide(worms.player);
+        }
+      }
+
+      // Dibujar gusanos
+      if (worms.player) drawWorm(worms.player);
+      if (worms.bot) drawWorm(worms.bot);
+
+      // Proyectiles
+      projectiles.forEach((p) => {
+        if (p.trail.length > 1) {
+          ctx.beginPath();
+          p.trail.forEach((pt, idx) => {
+            if (idx === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          });
+          ctx.strokeStyle = p.shotType === 3 ? 'rgba(253,224,71,0.7)' : 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = p.shotType === 3 ? 4 : 2.5;
+          ctx.stroke();
+        }
+        ctx.fillStyle = p.shotType === 3 ? '#fde047' : p.weapon.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Partículas
+      particles.forEach((pt) => {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // Textos flotantes
+      floatingTexts.forEach((ft) => {
+        ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+        ctx.font = 'bold 24px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      });
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawAimGuide(w) {
+      const rad = (w.angle * Math.PI) / 180;
+      const startX = w.x + Math.cos(rad) * w.dir * 26;
+      const startY = w.y - 18 - Math.sin(rad) * 26;
+      const len = 35 + (w.power / 100) * 65;
+
+      // Arco de ángulo
+      ctx.save();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(startX + Math.cos(rad) * w.dir * len, startY - Math.sin(rad) * len);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Punto en la punta de la mira
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(startX + Math.cos(rad) * w.dir * len, startY - Math.sin(rad) * len, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSlingshotGuide(w) {
+      const anchorX = w.x;
+      const anchorY = w.y - 18;
+      const rad = (w.angle * Math.PI) / 180;
+      const weapon = WEAPONS[state.selectedWeapon];
+      const baseSpeed = (w.power / 100) * 690 * weapon.speedMult + 140;
+
+      ctx.save();
+      // Liga elástica estilo Angry Birds desde el gusano hasta el dedo/cursor
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(anchorX, anchorY);
+      ctx.lineTo(aimDrag.worldX, aimDrag.worldY);
+      ctx.stroke();
+
+      // Círculo indicador en el punto donde se jala
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(aimDrag.worldX, aimDrag.worldY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Trayectoria punteada inicial (vista previa intuitiva)
+      let px = anchorX + Math.cos(rad) * w.dir * 26;
+      let py = anchorY - Math.sin(rad) * 26;
+      let vx = Math.cos(rad) * w.dir * baseSpeed;
+      let vy = -Math.sin(rad) * baseSpeed;
+      const dt = 0.055;
+      for (let i = 0; i < 14; i++) {
+        px += vx * dt;
+        py += vy * dt;
+        vy += GRAVITY * dt;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.85 - i * 0.055})`;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2, 5.2 - i * 0.25), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Etiqueta flotante con Ángulo y Fuerza actuales
+      const label = `${Math.round(w.angle)}° • ${Math.round(w.power)}%`;
+      ctx.font = 'bold 16px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(anchorX - 54, anchorY - 68, 108, 28, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(label, anchorX, anchorY - 49);
+      ctx.restore();
+    }
+
+    function drawWorm(w) {
+      ctx.save();
+      ctx.translate(w.x, w.y);
+
+      // Sombra en el suelo
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 18, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cuerpo del gusano (3 segmentos curvos)
+      const d = w.dir;
+      ctx.fillStyle = w.colorDark;
+      ctx.beginPath();
+      ctx.arc(-d * 10, -7, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = w.color;
+      ctx.beginPath();
+      ctx.arc(-d * 4, -14, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cabeza
+      ctx.fillStyle = w.color;
+      ctx.beginPath();
+      ctx.arc(d * 5, -24, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = w.colorDark;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Barriga clara
+      ctx.fillStyle = w.belly;
+      ctx.beginPath();
+      ctx.ellipse(d * 2, -13, 5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ojo expresivo
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(d * 9, -26, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(d * 10.2, -26, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Casco/vincha para diferenciar Bot vs Jugador
+      ctx.fillStyle = w.isPlayer ? '#fde047' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.rect(d * -4, -36, 18, 5);
+      ctx.fill();
+
+      // Cañón que rota con el ángulo
+      const rad = (w.angle * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(0, -18);
+      ctx.scale(d, 1);
+      ctx.rotate(-rad);
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(2 - w.recoil, -5, 25, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Indicador visual de viento directamente sobre el mapa (esquina superior izquierda)
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = state.wind === 0 ? 'rgba(148, 163, 184, 0.5)' : 'rgba(56, 189, 248, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(12, 12, state.wind === 0 ? 116 : 138, 30, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = 'bold 12px Fredoka, sans-serif';
+      ctx.fillStyle = state.wind === 0 ? '#cbd5e1' : '#7dd3fc';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      if (state.wind === 0) {
+        ctx.fillText('🍃 SIN VIENTO', 22, 27);
+      } else {
+        const dirText = state.wind > 0 ? '→' : '←';
+        ctx.fillText(`💨 VIENTO ${dirText} ${Math.abs(state.wind)}`, 22, 27);
+      }
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      update(dt);
+      render();
+      animationId = requestAnimationFrame(gameLoop);
+    }
+
+    /*************************************************************************
+     * 9. REDIMENSIONADO RESPONSIVE Y EVENTOS (PC + MÓVIL)
+     *************************************************************************/
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = container.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      render();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // Controles de ángulo y fuerza
+    el.angleSlider.addEventListener('input', (e) => {
+      if (!worms.player) return;
+      worms.player.angle = Number(e.target.value);
+      el.angleValue.textContent = `${worms.player.angle}°`;
+    });
+
+    el.powerSlider.addEventListener('input', (e) => {
+      if (!worms.player) return;
+      worms.player.power = Number(e.target.value);
+      el.powerValue.textContent = `${worms.player.power}%`;
+    });
+
+    document.getElementById('btnAngleDown').addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      worms.player.angle = Math.max(5, worms.player.angle - 1);
+      syncControls();
+    });
+    document.getElementById('btnAngleUp').addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      worms.player.angle = Math.min(85, worms.player.angle + 1);
+      syncControls();
+    });
+    document.getElementById('btnPowerDown').addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      worms.player.power = Math.max(15, worms.player.power - 2);
+      syncControls();
+    });
+    document.getElementById('btnPowerUp').addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      worms.player.power = Math.min(100, worms.player.power + 2);
+      syncControls();
+    });
+
+    el.btnFlipDir.addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      worms.player.dir *= -1;
+      syncControls();
+    });
+
+    // Controles táctiles y de ratón para mover al gusano
+    const bindMoveBtn = (btn, dir) => {
+      if (!btn) return;
+      const start = (e) => {
+        e.preventDefault();
+        if (state.phase === 'playerTurn') moveInput[dir] = true;
+      };
+      const stop = (e) => {
+        if (e) e.preventDefault();
+        moveInput[dir] = false;
+      };
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('touchstart', start, { passive: false });
+      window.addEventListener('mouseup', stop);
+      btn.addEventListener('touchend', stop);
+      btn.addEventListener('touchcancel', stop);
+    };
+    bindMoveBtn(el.btnMoveLeft, 'left');
+    bindMoveBtn(el.btnMoveRight, 'right');
+
+    // Selección de 3 tipos de tiro
+    document.querySelectorAll('.btn-shot').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (state.phase !== 'playerTurn') return;
+        const shot = Number(btn.dataset.shot);
+        if (shot === 3 && state.playerSSCooldown > 0) return;
+        state.selectedShot = shot;
+        syncControls();
+      });
+    });
+
+    // Botón Disparar
+    el.btnFire.addEventListener('click', () => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      AudioSys.init();
+      fireWeapon(worms.player, state.selectedWeapon, state.selectedShot);
+    });
+
+    // Controles táctiles / ratón estilo Angry Birds sobre el gusano
+    function getPointerWorld(e) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      return {
+        x: sx / lastRenderScale + camera.x,
+        y: sy / lastRenderScale + camera.y
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      const rect = canvas.getBoundingClientRect();
+      const sy = e.clientY - rect.top;
+      const pos = getPointerWorld(e);
+      const anchorX = worms.player.x;
+      const anchorY = worms.player.y - 18;
+      // Área táctil amplia alrededor del gusano (ideal para celular) -> apuntar tipo Angry Birds
+      if (Math.hypot(pos.x - anchorX, pos.y - anchorY) <= 85) {
+        aimDrag.active = true;
+        aimDrag.pointerId = e.pointerId;
+        aimDrag.worldX = pos.x;
+        aimDrag.worldY = pos.y;
+        aimDrag.pullDist = 0;
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      // Toque en la parte inferior de la pantalla -> caminar hacia la izquierda o derecha del gusano
+      if (sy >= rect.height * 0.45) {
+        walkTouch.active = true;
+        walkTouch.pointerId = e.pointerId;
+        moveInput.left = pos.x < worms.player.x;
+        moveInput.right = pos.x >= worms.player.x;
+        canvas.setPointerCapture(e.pointerId);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      // Si está caminando por toque en el mapa, actualizar dirección al deslizar el dedo
+      if (walkTouch.active && e.pointerId === walkTouch.pointerId && worms.player) {
+        if (state.phase !== 'playerTurn') {
+          walkTouch.active = false;
+          walkTouch.pointerId = null;
+          moveInput.left = false;
+          moveInput.right = false;
+          return;
+        }
+        const pos = getPointerWorld(e);
+        const deadZone = 10;
+        moveInput.left = pos.x < worms.player.x - deadZone;
+        moveInput.right = pos.x > worms.player.x + deadZone;
+        return;
+      }
+
+      if (!aimDrag.active || e.pointerId !== aimDrag.pointerId || !worms.player) return;
+      const pos = getPointerWorld(e);
+      const anchorX = worms.player.x;
+      const anchorY = worms.player.y - 18;
+
+      // Vector de disparo: opuesto al estiramiento (como Angry Birds)
+      let dx = anchorX - pos.x;
+      let dy = anchorY - pos.y;
+      const maxPull = 175;
+      const dist = Math.hypot(dx, dy);
+      const clampedDist = Math.min(maxPull, dist);
+
+      if (dist > 0) {
+        aimDrag.worldX = anchorX - (dx / dist) * clampedDist;
+        aimDrag.worldY = anchorY - (dy / dist) * clampedDist;
+      }
+      aimDrag.pullDist = clampedDist;
+
+      if (clampedDist > 12) {
+        worms.player.dir = dx >= 0 ? 1 : -1;
+        const absDx = Math.max(0.001, Math.abs(dx));
+        // dy positivo significa disparar hacia arriba
+        const rawAngle = (Math.atan2(dy, absDx) * 180) / Math.PI;
+        worms.player.angle = Math.max(5, Math.min(85, Math.round(rawAngle)));
+        worms.player.power = Math.max(15, Math.min(100, Math.round(15 + (clampedDist / maxPull) * 85)));
+        syncControls();
+      }
+    });
+
+    const endSlingshotDrag = (e) => {
+      if (walkTouch.active && (e.pointerId === undefined || e.pointerId === walkTouch.pointerId)) {
+        walkTouch.active = false;
+        walkTouch.pointerId = null;
+        moveInput.left = false;
+        moveInput.right = false;
+        return;
+      }
+      if (!aimDrag.active || (e.pointerId !== undefined && e.pointerId !== aimDrag.pointerId)) return;
+      const shouldFire = aimDrag.pullDist >= 26 && state.phase === 'playerTurn' && worms.player;
+      aimDrag.active = false;
+      aimDrag.pointerId = null;
+      if (shouldFire) {
+        AudioSys.init();
+        fireWeapon(worms.player, state.selectedWeapon, state.selectedShot);
+      }
+    };
+
+    canvas.addEventListener('pointerup', endSlingshotDrag);
+    canvas.addEventListener('pointercancel', (e) => {
+      if (walkTouch.active && e.pointerId === walkTouch.pointerId) {
+        walkTouch.active = false;
+        walkTouch.pointerId = null;
+        moveInput.left = false;
+        moveInput.right = false;
+      }
+      if (aimDrag.active && e.pointerId === aimDrag.pointerId) {
+        aimDrag.active = false;
+        aimDrag.pointerId = null;
+      }
+    });
+
+    // Atajos de teclado en PC
+    window.addEventListener('keydown', (e) => {
+      if (state.phase !== 'playerTurn' || !worms.player) return;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        worms.player.angle = Math.min(85, worms.player.angle + 1);
+        syncControls();
+      } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+        worms.player.angle = Math.max(5, worms.player.angle - 1);
+        syncControls();
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        moveInput.right = true;
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        moveInput.left = true;
+      } else if (e.key === 'q' || e.key === 'Q') {
+        worms.player.power = Math.max(15, worms.player.power - 2);
+        syncControls();
+      } else if (e.key === 'e' || e.key === 'E') {
+        worms.player.power = Math.min(100, worms.player.power + 2);
+        syncControls();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        AudioSys.init();
+        fireWeapon(worms.player, state.selectedWeapon, state.selectedShot);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        moveInput.right = false;
+      } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        moveInput.left = false;
+      }
+    });
+
+    // Botones de modales y sonido
+    document.getElementById('btnStartGame').addEventListener('click', startNewMatch);
+    document.getElementById('btnRematch').addEventListener('click', startNewMatch);
+    document.getElementById('btnChooseMapEnd').addEventListener('click', () => {
+      el.gameOverModal.classList.add('hidden');
+      el.mapModal.classList.remove('hidden');
+      state.phase = 'menu';
+    });
+    document.getElementById('btnOpenMaps').addEventListener('click', () => {
+      el.mapModal.classList.remove('hidden');
+      state.phase = 'menu';
+    });
+    document.getElementById('btnMute').addEventListener('click', (e) => {
+      AudioSys.muted = !AudioSys.muted;
+      e.currentTarget.textContent = AudioSys.muted ? '🔇' : '🔊';
+    });
+
+    // Arrancar al cargar la ventana
+    window.onload = () => {
+      buildMapSelector();
+      buildWeaponsBar();
+      generateMap();
+      worms.player = createWorm(200, true);
+      worms.bot = createWorm(980, false);
+      resizeCanvas();
+      syncControls();
+      if (!animationId) animationId = requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
